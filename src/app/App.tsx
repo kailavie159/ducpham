@@ -136,18 +136,54 @@ function MusicPlayer() {
 
   useEffect(() => {
     const audio = new Audio(SONG_URL);
+    audio.autoplay = true;
     audio.loop = true;
+    audio.preload = "auto";
     audio.volume = 0.5;
     audioRef.current = audio;
+    let cancelled = false;
 
     audio.addEventListener("timeupdate", () => {
       if (audio.duration) setProgress((audio.currentTime / audio.duration) * 100);
     });
 
-    // Try autoplay
-    audio.play().then(() => { setPlaying(true); setStarted(true); }).catch(() => {});
+    const markPlaying = () => {
+      if (cancelled) return;
+      setPlaying(true);
+      setStarted(true);
+    };
 
-    return () => { audio.pause(); audio.src = ""; };
+    const playWithSound = () => {
+      audio.muted = false;
+      setMuted(false);
+      audio.play().then(markPlaying).catch(() => {});
+    };
+
+    const startBackgroundMusic = () => {
+      audio.muted = false;
+      audio.play()
+        .then(markPlaying)
+        .catch(() => {
+          audio.muted = true;
+          setMuted(true);
+          audio.play().then(markPlaying).catch(() => {});
+        });
+    };
+
+    startBackgroundMusic();
+
+    window.addEventListener("pointerdown", playWithSound, { once: true });
+    window.addEventListener("keydown", playWithSound, { once: true });
+    window.addEventListener("touchstart", playWithSound, { once: true });
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pointerdown", playWithSound);
+      window.removeEventListener("keydown", playWithSound);
+      window.removeEventListener("touchstart", playWithSound);
+      audio.pause();
+      audio.src = "";
+    };
   }, []);
 
   const toggle = () => {
